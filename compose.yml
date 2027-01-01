@@ -1,0 +1,11 @@
+services:
+  decipher:
+    image: ghcr.io/xela-nosretap/decipher:latest
+    container_name: decipher
+    ports:
+      - "18473:8080"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped

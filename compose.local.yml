@@ -1,0 +1,12 @@
+services:
+  decipher:
+    image: decipher:1.0
+    build: .
+    pull_policy: never
+    ports:
+      - "${DECIPHER_PORT:-8080}:8080"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
