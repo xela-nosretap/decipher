@@ -56,3 +56,18 @@ dialog.settings{width:min(100%,620px);height:100dvh;max-height:100dvh;max-width:
 .settings label{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
 .settings button{min-height:55px}
 .build{text-align:center;font:14px/2 Georgia;color:var(--mute);font-variant-numeric:tabular-nums}
+#stats{margin:0 4%;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;font:bold 14px Georgia;color:var(--accent)}
+#stats button{text-align:right;height:38px}
+#player{text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+time{font:600 16px ui-monospace,monospace;color:var(--ink)}
+.cell{appearance:none;display:grid;grid-template-rows:1.32em 1fr;justify-items:center;align-items:start}
+.cell span{display:grid;place-items:center;position:relative;border:0;overflow:hidden}
+.cell span:after{content:'';position:absolute;bottom:0;left:0;right:0;height:1.5px;background:var(--ink)}
+.active span:after{background:currentColor}
+.title{margin:2vh auto 3vh}
+input{width:100%;padding:12px;font:16px Arial;background:var(--key);color:var(--ink);border:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;font:14px Arial;text-align:right}
+th,td{padding:9px 2px;border-bottom:1px solid var(--line)}
+td:first-child,th:first-child{text-align:left;overflow-wrap:anywhere;max-width:95px}
+dialog select{max-width:100%;margin:8px 0}
+@media(orientation:landscape) and (max-height:500px){main{grid-template-rows:auto auto auto 1fr}footer{grid-row:1/5}}

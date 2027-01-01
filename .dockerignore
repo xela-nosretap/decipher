@@ -3,3 +3,7 @@
 !style.css
 !game.js
 !Dockerfile
+
+!server.mjs
+!data/
+!data/.keep

@@ -4,8 +4,13 @@ services:
     container_name: decipher
     ports:
       - "18473:8080"
+    volumes:
+      - players:/data
     read_only: true
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
     restart: unless-stopped
+
+volumes:
+  players:
