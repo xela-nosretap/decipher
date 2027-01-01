@@ -77,6 +77,7 @@ async function login(name){
   revision=row?.revision||0
   const legacy=!row&&!localStorage.getItem('imported')&&JSON.parse(localStorage.getItem(key)||'null')
   state=row?.data||{...(legacy||{index:0,done:[],games:[],order:[],theme:'System'}),stock:3,until:0,results:[]}
+  state.hints??=2
   if(legacy)localStorage.setItem('imported',player)
   state.order.push(...shuffle([...puzzles.keys()].filter(id=>!state.order.includes(id))))
   localStorage.setItem('player',player)
@@ -120,7 +121,14 @@ function theme(){
 }
 system.onchange=theme
 let game,phrase,positions,difficulty,puzzle
+let choosingHint=false
+function toggleHint(){
+  if(!state.hints||!state.stock||!game.lives||positions.every(solved))return
+  choosingHint=!choosingHint
+  render()
+}
 function start(index,retry=false){
+  choosingHint=false
   if(retry&&!state.stock)return outcome()
   modal.close()
   state.index=index
@@ -170,18 +178,24 @@ function move(step){
   }
   render(true)
 }
-function guess(c){
+function guess(c,reveal=false){
   const i=game.selected,answer=phrase[i],num=game.map[answer]
-  if(!state.stock||!game.lives||!available(i)||game.wrong[num]?.includes(c))return
+  if(!state.stock||!game.lives||solved(i))return
+  if(reveal){
+    if(!choosingHint||!state.hints||c!==answer)return
+    choosingHint=false
+    state.hints--
+  }else if(choosingHint||locked(i)||game.wrong[num]?.includes(c))return
   if(c===answer){
     tick()
     game.filled.push(i)
     if(positions.every(solved)){
       game.finished=true
+      state.hints++
+      if(!state.done.includes(state.index))state.done.push(state.index)
       state.results.push({id:state.order[state.index],ms:game.ms,retries:game.retries,lost:game.lost})
       render()
     }
-    if(game.filled.length===positions.length&&!state.done.includes(state.index))state.done.push(state.index)
     move(1)
   }else{
     tick()
@@ -219,12 +233,16 @@ function render(scroll=false){
     const b=document.createElement('button')
     b.className='cell'+(i===selected&&!solved(i)?' active':map[c]===number&&!solved(selected)?' match':'')
     b.innerHTML='<span>'+(solved(i)?c:locked(i)?lock:'')+'</span><small>'+map[c]+'</small>'
-    b.disabled=!available(i)||!lives
+    b.disabled=solved(i)||(!choosingHint&&locked(i))||!lives||!state.stock
     b.setAttribute('aria-label',map[c]+(solved(i)?' '+c:locked(i)?' locked':' blank'))
-    b.onclick=()=>{game.selected=i;render()}
+    b.onclick=()=>{game.selected=i;choosingHint?guess(c,true):render()}
     word.append(b)
   }
-  $('#progress').textContent=filled.length+' of '+positions.length+' letters'
+  $('#hint').disabled=!state.hints||!state.stock||!lives||positions.every(solved)
+  $('#hint').textContent=choosingHint?'Cancel':'Hint · '+state.hints
+  $('#hint').setAttribute('aria-pressed',choosingHint)
+  document.querySelectorAll('nav button[onclick^="move"]').forEach(b=>b.disabled=choosingHint)
+  $('#progress').textContent=choosingHint?'Tap a blank':filled.length+' of '+positions.length+' letters'
   const keys=$('#keys')
   if(!state.stock||!lives||positions.every(solved)){
     keys.innerHTML='<button class="result" onclick="outcome()">'+(!state.stock?'Waiting for lives':lives?'Puzzle solved · View result':'Out of hearts · Retry')+'</button>'
@@ -240,7 +258,7 @@ function render(scroll=false){
       const left=positions.filter(i=>phrase[i]===c&&!solved(i)).length
       const bad=wrong[number]?.includes(c)
       b.className=bad?'wrong':known?'known':''
-      b.disabled=!!bad||(known&&!left)||!lives||solved(selected)
+      b.disabled=choosingHint||!!bad||(known&&!left)||!lives||solved(selected)
       b.innerHTML=c+(known&&left?'<sup>'+left+'</sup>':'')
       b.onclick=()=>guess(c)
       line.append(b)
@@ -250,13 +268,14 @@ function render(scroll=false){
   if(scroll) $('.active')?.scrollIntoView({block:'nearest'})
 }
 function show(title,content){
+  if(choosingHint){choosingHint=false;render()}
   modal.innerHTML='<h2>'+title+'</h2>'+content+'<button onclick="modal.close()">Close</button>'
   if(!modal.open)modal.showModal()
 }
 function list(){
   show('Puzzles',state.order.map((id,i)=>'<button '+(i>state.done.length?'disabled':'')+' onclick="start('+i+')" >'+pad(i+1)+' &nbsp; '+puzzles[id][0]+(state.done.includes(i)?' ✓':i>state.done.length?' · Locked':' · Play')+'</button>').join(''))
 }
-const BUILD = '2027.01.01.2'
+const BUILD = '2027.01.01.3'
 function settings(){
   modal.classList.add('settings')
   modal.addEventListener('close',()=>modal.classList.remove('settings'),{once:true})
@@ -266,13 +285,13 @@ function restart(){
   show('Restart puzzle?','<p>This replaces your current attempt with new numbers and starting letters.</p><button class="primary" onclick="start(state.index,true)">Restart</button>')
 }
 function help(){
-  show('How to play','<p>Each number stands for one letter. Tap any open space, then use the keyboard to fill it. Matching numbers light up together. Fill each space individually.</p><p>Green keys show how many copies remain. A wrong guess costs one heart and crosses out that key for the selected number.</p><p>Three lost hearts cost one life. After three lives, all lives return in five minutes, even with the page closed. Retries keep your time. Every two correct entries open a lock. Solve the phrase to unlock the next puzzle.</p>')
+  show('How to play','<p>Each number stands for one letter. Tap any open space, then use the keyboard to fill it. Matching numbers light up together. Fill each space individually.</p><p>Tap Hint, then any empty space, including a lock, to reveal one letter. You start with two hints and earn one for every finish. Cancelling is free.</p><p>Green keys show how many copies remain. A wrong guess costs one heart and crosses out that key for the selected number.</p><p>Three lost hearts cost one life. After three lives, all lives return in five minutes, even with the page closed. Retries keep your time. Every two correct entries open a lock. Solve the phrase to unlock the next puzzle.</p>')
 }
 function outcome(){
   const i=state.index
   if(!state.stock)return show('Restoring lives','<p>All three lives return in <strong id="wait">'+clock(Math.max(0,Math.ceil((state.until-Date.now())/1000)))+'</strong>. You can close this page.')
   if(!game.lives)show('Out of hearts','<p>One life lost. '+state.stock+' remaining.</p><button class="primary" onclick="start(state.index,true)">Try again</button>')
-  else if(positions.every(solved))show(i===19?'Edition complete':'Puzzle solved','<p>“'+puzzle[1]+'”<br><em>'+puzzle[2]+'</em></p>'+(game.finished?'<p>Time '+clock(Math.floor(game.ms/1000))+' · Retries '+game.retries+' · Lives lost '+game.lost+'</p>':'')+'<button onclick="scores()">Leaderboard</button>'+(i<19?'<button class="primary" onclick="start(state.index+1)">Next puzzle →</button>':'<button onclick="list()">All puzzles</button>')+'<button onclick="start(state.index,true)">Play again</button>')
+  else if(positions.every(solved))show(i===19?'Edition complete':'Puzzle solved','<p>“'+puzzle[1]+'”<br><em>'+puzzle[2]+'</em></p>'+(game.finished?'<p>+1 hint · '+state.hints+' available</p><p>Time '+clock(Math.floor(game.ms/1000))+' · Retries '+game.retries+' · Lives lost '+game.lost+'</p>':'')+'<button onclick="scores()">Leaderboard</button>'+(i<19?'<button class="primary" onclick="start(state.index+1)">Next puzzle →</button>':'<button onclick="list()">All puzzles</button>')+'<button onclick="start(state.index,true)">Play again</button>')
 }
 const previous=localStorage.getItem('player')
 ;(previous?login(previous):profiles()).catch(()=>show('Server unavailable','<button onclick="location.reload()">Reconnect</button>'))
