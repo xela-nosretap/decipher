@@ -18,7 +18,37 @@ const puzzles = [
   ['Literature','To be, or not to be, that is the question.','William Shakespeare, Hamlet'],
   ['Proverb','People who live in glass houses should not throw stones.','English proverb'],
   ['Proverb','A journey of a thousand miles begins with a single step.','Chinese proverb'],
-  ['Literature','It was the best of times, it was the worst of times.','Charles Dickens, A Tale of Two Cities']
+  ['Literature','It was the best of times, it was the worst of times.','Charles Dickens, A Tale of Two Cities'],
+  ['Idiom','A piece of cake','English idiom'],
+  ['Idiom','Under the weather','English idiom'],
+  ['Movie Quote','To infinity and beyond!','Toy Story (1995)'],
+  ['Proverb','Look before you leap.','English proverb'],
+  ['Idiom','Hit the nail on the head','English idiom'],
+  ['Movie Quote','I see dead people.','The Sixth Sense (1999)'],
+  ['Proverb','Practice makes perfect.','English proverb'],
+  ['Idiom','Let the cat out of the bag','English idiom'],
+  ['Movie Quote','Why so serious?','The Dark Knight (2008)'],
+  ['Proverb','Two wrongs do not make a right.','English proverb'],
+  ['Idiom','The elephant in the room','English idiom'],
+  ['Movie Quote','I am your father.','The Empire Strikes Back (1980)'],
+  ['Proverb','Fortune favours the bold.','English proverb'],
+  ['Idiom','Burn the midnight oil','English idiom'],
+  ['Movie Quote','Just keep swimming.','Finding Nemo (2003)'],
+  ['Idiom','Beat around the bush','English idiom'],
+  ['Proverb','Every cloud has a silver lining.','English proverb'],
+  ['Idiom','The best of both worlds','English idiom'],
+  ['Proverb','When the going gets tough, the tough get going.','English proverb','GOING','The conditions under which you make progress.'],
+  ['Proverb','A picture is worth a thousand words.','English proverb'],
+  ['Proverb','Where there is a will, there is a way.','English proverb'],
+  ['Proverb','You can lead a horse to water, but you cannot make it drink.','English proverb','HORSE','A rider might put a saddle on it.'],
+  ['Proverb','Never put off until tomorrow what you can do today.','English proverb','TOMORROW','Always a day away.'],
+  ['Proverb','All that glitters is not gold.','English proverb'],
+  ['Proverb','Do not count your chickens before they hatch.','English proverb','CHICKENS','Farmyard birds that scratch the ground.'],
+  ['Proverb','The grass is always greener on the other side of the fence.','English proverb','FENCE','A boundary often made from wooden panels.'],
+  ['Proverb','A watched pot never boils.','English proverb'],
+  ['Literature','The course of true love never did run smooth.','William Shakespeare, A Midsummer Night’s Dream','SMOOTH','Free of bumps or rough patches.'],
+  ['Proverb','A chain is only as strong as its weakest link.','English proverb','WEAKEST','Least able to withstand pressure.'],
+  ['Proverb','Give someone an inch and they will take a mile.','English proverb','INCH','One twelfth of a foot.']
 ]
 const $ = s => document.querySelector(s)
 const modal = $('dialog')
@@ -77,7 +107,8 @@ async function login(name){
   revision=row?.revision||0
   const legacy=!row&&!localStorage.getItem('imported')&&JSON.parse(localStorage.getItem(key)||'null')
   state=row?.data||{...(legacy||{index:0,done:[],games:[],order:[],theme:'System'}),stock:3,until:0,results:[]}
-  state.hints??=2
+  state.hints=Math.min(10,state.hints??2)
+  state.clears??=1+Math.floor(state.done.length/10)
   if(legacy)localStorage.setItem('imported',player)
   state.order.push(...shuffle([...puzzles.keys()].filter(id=>!state.order.includes(id))))
   localStorage.setItem('player',player)
@@ -121,14 +152,37 @@ function theme(){
 }
 system.onchange=theme
 let game,phrase,positions,difficulty,puzzle
-let choosingHint=false
+let choosingHint=false,choosingWord=false,box=[]
+function toggleWord(){
+  if(!state.clears||!state.stock||!game.lives||positions.every(solved))return
+  choosingHint=false
+  choosingWord=!choosingWord
+  render()
+}
+function clearWord(start){
+  if(!choosingWord||!state.clears||!game.lives||!state.stock)return
+  const end=phrase.indexOf(' ',start)
+  const missing=positions.filter(i=>i>=start&&(end<0||i<end)&&!solved(i))
+  if(!missing.length)return
+  choosingWord=false
+  state.clears--
+  game.selected=missing.at(-1)
+  fill(missing)
+  outcome()
+}
+function clue(i){
+  game.selected=solved(i)?box.find(n=>!solved(n)):i
+  render()
+  show('Word clue','<p>'+puzzle[4]+'</p><p>Enter the letters one at a time. Tap the box to read this clue again.</p>')
+}
 function toggleHint(){
   if(!state.hints||!state.stock||!game.lives||positions.every(solved))return
+  choosingWord=false
   choosingHint=!choosingHint
   render()
 }
 function start(index,retry=false){
-  choosingHint=false
+  choosingHint=choosingWord=false
   if(retry&&!state.stock)return outcome()
   modal.close()
   state.index=index
@@ -136,6 +190,8 @@ function start(index,retry=false){
   phrase=puzzle[1].toUpperCase()
   positions=[...phrase].map((c,i)=>letters.includes(c)?i:-1).filter(i=>i>=0)
   difficulty=positions.length<18?0:positions.length<35?1:2
+  const first=puzzle[3]?phrase.indexOf(puzzle[3]):-1
+  box=first<0?[]:Array.from(puzzle[3],(_,i)=>first+i)
   const old=state.games[index]
   if(!old||retry){
     const unique=[...new Set(positions.map(i=>phrase[i]))]
@@ -143,11 +199,11 @@ function start(index,retry=false){
     do {numbers=shuffle(letters).map(c=>letters.indexOf(c)+1)}
     while(old&&unique.some(c=>old.map[c]===numbers[letters.indexOf(c)]))
     const map=Object.fromEntries([...letters].map((c,i)=>[c,numbers[i]]))
-    do {given=shuffle(unique).slice(0,Math.round(unique.length*[.45,.25,.12][difficulty]))}
+    do {given=shuffle(unique.filter(c=>!puzzle[3]?.includes(c))).slice(0,Math.round(unique.length*[.45,.25,.12][difficulty]))}
     while(old&&given.every(c=>old.given.includes(c)))
     const filled=positions.filter(i=>given.includes(phrase[i]))
     const empty=positions.filter(i=>!filled.includes(i))
-    const locks=shuffle(empty.slice(1)).slice(0,[0,2,4][difficulty])
+    const locks=shuffle(empty.slice(1).filter(i=>!box.includes(i))).slice(0,[0,2,4][difficulty])
     state.games[index]={map,given,filled,locks,initial:filled.length,wrong:{},lives:3,selected:empty[0]}
   }
   game=state.games[index]
@@ -178,25 +234,32 @@ function move(step){
   }
   render(true)
 }
+function fill(indices){
+  tick()
+  game.filled.push(...indices)
+  if(!positions.every(solved))return move(1)
+  game.finished=true
+  game.hintEarned=state.hints<10
+  if(game.hintEarned)state.hints++
+  if(!state.done.includes(state.index)){
+    state.done.push(state.index)
+    game.clearEarned=state.done.length%10===0
+    if(game.clearEarned)state.clears++
+  }
+  state.results.push({id:state.order[state.index],ms:game.ms,retries:game.retries,lost:game.lost})
+  render()
+}
 function guess(c,reveal=false){
+  if(choosingWord)return
   const i=game.selected,answer=phrase[i],num=game.map[answer]
   if(!state.stock||!game.lives||solved(i))return
   if(reveal){
-    if(!choosingHint||!state.hints||c!==answer)return
+    if(locked(i)||box.includes(i)||!choosingHint||!state.hints||c!==answer)return
     choosingHint=false
     state.hints--
   }else if(choosingHint||locked(i)||game.wrong[num]?.includes(c))return
   if(c===answer){
-    tick()
-    game.filled.push(i)
-    if(positions.every(solved)){
-      game.finished=true
-      state.hints++
-      if(!state.done.includes(state.index))state.done.push(state.index)
-      state.results.push({id:state.order[state.index],ms:game.ms,retries:game.retries,lost:game.lost})
-      render()
-    }
-    move(1)
+    fill([i])
   }else{
     tick()
     game.lives--
@@ -216,7 +279,7 @@ function render(scroll=false){
   save()
   const {selected,lives,map,filled,wrong}=game
   const number=map[phrase[selected]]
-  $('#meta').innerHTML='<span>Puzzle '+pad(state.index+1)+' <small>/ 20</small></span><span>'+levels[difficulty]+'</span><span class="hearts" aria-label="'+lives+' hearts">'+'♥'.repeat(lives)+'♡'.repeat(3-lives)+'</span>'
+  $('#meta').innerHTML='<span>Puzzle '+pad(state.index+1)+' <small>/ '+puzzles.length+'</small></span><span>'+levels[difficulty]+'</span><span class="hearts" aria-label="'+lives+' hearts">'+'♥'.repeat(lives)+'♡'.repeat(3-lives)+'</span>'
   $('#category').textContent=puzzle[0]
   const board=$('#board')
   board.replaceChildren()
@@ -226,23 +289,37 @@ function render(scroll=false){
     if(!i||phrase[i-1]===' '){
       word=document.createElement('div')
       word.className='word'
+      if(box.includes(i)&&!box.every(solved))word.classList.add('boxed')
+      if(choosingWord){
+        word.classList.add('target')
+        word.onclick=()=>clearWord(i)
+      }
       board.append(word)
     }
     if(c===' ')continue
     if(!map[c]){word.insertAdjacentHTML('beforeend','<span class="punct">'+c+'</span>');continue}
     const b=document.createElement('button')
     b.className='cell'+(i===selected&&!solved(i)?' active':map[c]===number&&!solved(selected)?' match':'')
-    b.innerHTML='<span>'+(solved(i)?c:locked(i)?lock:'')+'</span><small>'+map[c]+'</small>'
-    b.disabled=solved(i)||(!choosingHint&&locked(i))||!lives||!state.stock
-    b.setAttribute('aria-label',map[c]+(solved(i)?' '+c:locked(i)?' locked':' blank'))
-    b.onclick=()=>{game.selected=i;choosingHint?guess(c,true):render()}
+    const secret=box.includes(i)&&!box.every(solved)
+    b.innerHTML='<span>'+(solved(i)?c:locked(i)?lock:'')+'</span><small>'+(secret?'?':map[c])+'</small>'
+    b.disabled=!lives||!state.stock||(!choosingWord&&(locked(i)||(secret?choosingHint:solved(i))))
+    if(secret||box.includes(selected))b.classList.remove('match')
+    b.setAttribute('aria-label',(secret?'Word clue':map[c])+(solved(i)?' '+c:locked(i)?' locked':' blank'))
+    if(!choosingWord)b.onclick=()=>{
+      if(secret)return clue(i)
+      game.selected=i
+      choosingHint?guess(c,true):render()
+    }
     word.append(b)
   }
-  $('#hint').disabled=!state.hints||!state.stock||!lives||positions.every(solved)
+  $('#clear').disabled=!state.clears||!state.stock||!lives||positions.every(solved)
+  $('#clear').textContent=choosingWord?'Cancel':'Clear word · '+state.clears
+  $('#clear').setAttribute('aria-pressed',choosingWord)
+  $('#hint').disabled=!positions.some(i=>available(i)&&!box.includes(i))||!state.hints||!state.stock||!lives||positions.every(solved)
   $('#hint').textContent=choosingHint?'Cancel':'Hint · '+state.hints
   $('#hint').setAttribute('aria-pressed',choosingHint)
-  document.querySelectorAll('nav button[onclick^="move"]').forEach(b=>b.disabled=choosingHint)
-  $('#progress').textContent=choosingHint?'Tap a blank':filled.length+' of '+positions.length+' letters'
+  document.querySelectorAll('nav button[onclick^="move"]').forEach(b=>b.disabled=choosingWord||choosingHint)
+  $('#progress').textContent=choosingWord?'Tap a word':choosingHint?'Tap a blank':filled.length+' of '+positions.length+' letters'
   const keys=$('#keys')
   if(!state.stock||!lives||positions.every(solved)){
     keys.innerHTML='<button class="result" onclick="outcome()">'+(!state.stock?'Waiting for lives':lives?'Puzzle solved · View result':'Out of hearts · Retry')+'</button>'
@@ -258,7 +335,7 @@ function render(scroll=false){
       const left=positions.filter(i=>phrase[i]===c&&!solved(i)).length
       const bad=wrong[number]?.includes(c)
       b.className=bad?'wrong':known?'known':''
-      b.disabled=choosingHint||!!bad||(known&&!left)||!lives||solved(selected)
+      b.disabled=choosingWord||choosingHint||!!bad||(known&&!left)||!lives||solved(selected)
       b.innerHTML=c+(known&&left?'<sup>'+left+'</sup>':'')
       b.onclick=()=>guess(c)
       line.append(b)
@@ -268,14 +345,14 @@ function render(scroll=false){
   if(scroll) $('.active')?.scrollIntoView({block:'nearest'})
 }
 function show(title,content){
-  if(choosingHint){choosingHint=false;render()}
+  if(choosingHint||choosingWord){choosingWord=choosingHint=false;render()}
   modal.innerHTML='<h2>'+title+'</h2>'+content+'<button onclick="modal.close()">Close</button>'
   if(!modal.open)modal.showModal()
 }
 function list(){
   show('Puzzles',state.order.map((id,i)=>'<button '+(i>state.done.length?'disabled':'')+' onclick="start('+i+')" >'+pad(i+1)+' &nbsp; '+puzzles[id][0]+(state.done.includes(i)?' ✓':i>state.done.length?' · Locked':' · Play')+'</button>').join(''))
 }
-const BUILD = '2027.01.01.3'
+const BUILD = '2027.01.02.1'
 function settings(){
   modal.classList.add('settings')
   modal.addEventListener('close',()=>modal.classList.remove('settings'),{once:true})
@@ -285,13 +362,13 @@ function restart(){
   show('Restart puzzle?','<p>This replaces your current attempt with new numbers and starting letters.</p><button class="primary" onclick="start(state.index,true)">Restart</button>')
 }
 function help(){
-  show('How to play','<p>Each number stands for one letter. Tap any open space, then use the keyboard to fill it. Matching numbers light up together. Fill each space individually.</p><p>Tap Hint, then any empty space, including a lock, to reveal one letter. You start with two hints and earn one for every finish. Cancelling is free.</p><p>Green keys show how many copies remain. A wrong guess costs one heart and crosses out that key for the selected number.</p><p>Three lost hearts cost one life. After three lives, all lives return in five minutes, even with the page closed. Retries keep your time. Every two correct entries open a lock. Solve the phrase to unlock the next puzzle.</p>')
+  show('How to play','<p>Each number stands for one letter. Tap any open space, then use the keyboard to fill it. Matching numbers light up together. Fill each space individually.</p><p>Tap Hint, then an unlocked blank outside a box, to reveal one letter. You start with two hints and earn one for every finish, up to ten. Cancelling is free.</p><p>Tap a boxed word for a clue. Its numbers stay hidden until solved. Clear word reveals a whole word, including locks. You start with one credit and earn one for every ten different puzzles solved.</p><p>Green keys show how many copies remain. A wrong guess costs one heart and crosses out that key for the selected number.</p><p>Three lost hearts cost one life. After three lives, all lives return in five minutes, even with the page closed. Retries keep your time. Every two correct entries open a lock. Solve the phrase to unlock the next puzzle.</p>')
 }
 function outcome(){
   const i=state.index
   if(!state.stock)return show('Restoring lives','<p>All three lives return in <strong id="wait">'+clock(Math.max(0,Math.ceil((state.until-Date.now())/1000)))+'</strong>. You can close this page.')
   if(!game.lives)show('Out of hearts','<p>One life lost. '+state.stock+' remaining.</p><button class="primary" onclick="start(state.index,true)">Try again</button>')
-  else if(positions.every(solved))show(i===19?'Edition complete':'Puzzle solved','<p>“'+puzzle[1]+'”<br><em>'+puzzle[2]+'</em></p>'+(game.finished?'<p>+1 hint · '+state.hints+' available</p><p>Time '+clock(Math.floor(game.ms/1000))+' · Retries '+game.retries+' · Lives lost '+game.lost+'</p>':'')+'<button onclick="scores()">Leaderboard</button>'+(i<19?'<button class="primary" onclick="start(state.index+1)">Next puzzle →</button>':'<button onclick="list()">All puzzles</button>')+'<button onclick="start(state.index,true)">Play again</button>')
+  else if(positions.every(solved))show(i===puzzles.length-1?'Edition complete':'Puzzle solved','<p>“'+puzzle[1]+'”<br><em>'+puzzle[2]+'</em></p>'+(game.finished?'<p>'+(game.clearEarned?'+1 word clear · ':'')+(game.hintEarned?'+1 hint · ':'Hints · ')+state.hints+' available</p><p>Time '+clock(Math.floor(game.ms/1000))+' · Retries '+game.retries+' · Lives lost '+game.lost+'</p>':'')+'<button onclick="scores()">Leaderboard</button>'+(i<puzzles.length-1?'<button class="primary" onclick="start(state.index+1)">Next puzzle →</button>':'<button onclick="list()">All puzzles</button>')+'<button onclick="start(state.index,true)">Play again</button>')
 }
 const previous=localStorage.getItem('player')
 ;(previous?login(previous):profiles()).catch(()=>show('Server unavailable','<button onclick="location.reload()">Reconnect</button>'))

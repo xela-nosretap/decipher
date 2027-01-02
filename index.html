@@ -29,8 +29,8 @@
 <div id="board"></div>
 </article>
 <footer>
-<nav><button aria-label="How to play" onclick="help()"><b>?</b></button><span id="progress" aria-live="polite"></span><button id="hint" onclick="toggleHint()"></button>
-<button aria-label="Previous space" onclick="move(-1)">←</button><button aria-label="Next space" onclick="move(1)">→</button></nav>
+<div class="toolbar"><nav><button aria-label="How to play" onclick="help()"><b>?</b></button><span id="progress" aria-live="polite"></span></nav><div class="powers"><button id="clear" onclick="toggleWord()"></button><button id="hint" onclick="toggleHint()"></button></div><nav class="arrows">
+<button aria-label="Previous space" onclick="move(-1)">←</button><button aria-label="Next space" onclick="move(1)">→</button></nav></div>
 <div id="keys"></div>
 </footer>
 </main>

@@ -75,3 +75,17 @@ dialog select{max-width:100%;margin:8px 0}
 #hint[aria-pressed=true]{background:var(--accent);color:var(--paper)}
 nav button:disabled{opacity:.45}
 @media(max-width:375px){#progress{letter-spacing:.3px;font-size:10px;margin-left:0}}
+.toolbar{display:flex;align-items:center;justify-content:space-between;margin:0 3%;border-top:1px solid var(--line)}
+.toolbar nav{border:0;margin:0}
+.toolbar nav:first-child{flex:1}
+.toolbar nav button{width:36px}
+#progress{font-size:10px;letter-spacing:.3px;margin:0}
+.powers{display:flex;gap:6px;margin:0 4px}
+#clear,#hint{width:auto;padding:0 8px;height:36px;font:bold 14px Georgia;border:1px solid var(--accent);border-radius:6px;color:var(--accent)}
+#clear[aria-pressed=true],#hint[aria-pressed=true]{background:var(--accent);color:var(--paper)}
+.powers button:disabled{opacity:.45}
+.boxed{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+.boxed small{color:var(--accent)}
+.boxed .active small{color:var(--paper)}
+.target:has(button:not(:disabled)){background:var(--tint);border-radius:5px}
+@media(max-width:370px){.toolbar nav button{width:30px}#clear,#hint{padding:0 5px;font-size:13px}#progress{max-width:55px}}
